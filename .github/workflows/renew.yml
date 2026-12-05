@@ -22,6 +22,17 @@ jobs:
         run: |
           pip install playwright
           playwright install --with-deps chromium
+      - name: start local proxy bridge
+        if: ${{ secrets.PROXY_HOST != '' }}
+        env:
+          PROXY_HOST: ${{ secrets.PROXY_HOST }}
+          PROXY_PORT: ${{ secrets.PROXY_PORT }}
+          PROXY_USER: ${{ secrets.PROXY_USER }}
+          PROXY_PASS: ${{ secrets.PROXY_PASS }}
+        run: |
+          python3 socks2http.py > /tmp/socks2http.log 2>&1 &
+          sleep 2
+          cat /tmp/socks2http.log
       - name: renew dashboard login
         env:
           DISCORD_EMAIL: ${{ secrets.DISCORD_EMAIL }}

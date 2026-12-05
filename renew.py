@@ -159,14 +159,10 @@ def discord_login(page, ctx):
 
 
 def make_proxy():
-    """全浏览器走日本 SOCKS 出口，但 OptikLink 域名直连（代理会被 CF 403）。"""
-    h = os.environ.get("PROXY_HOST", "")
-    u = os.environ.get("PROXY_USER", "")
-    pw = os.environ.get("PROXY_PASS", "")
-    port = os.environ.get("PROXY_PORT", "")
-    if not (h and u and pw and port):
+    """浏览器走本地 socks2http 中转 → 日本 SOCKS；OptikLink 域名直连（过代理会被 CF 403）。"""
+    if not (os.environ.get("PROXY_HOST") and os.environ.get("PROXY_PORT")):
         return None
-    return {"server": f"socks5://{h}:{port}", "username": u, "password": pw,
+    return {"server": "http://127.0.0.1:18080",
             "bypass": "optiklink.net,.optiklink.net,optiklink.com,.optiklink.com"}
 
 
