@@ -18,6 +18,7 @@ import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from playwright.sync_api import sync_playwright, TimeoutError as PWTimeout
@@ -32,6 +33,21 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
 
 DC_CAPTCHA_SITEKEY = "a9b5fb07-92ff-493f-86fe-352a2803b3df"
+OAUTH_CLIENT = "933437142254887052"
+OAUTH_REDIRECT = "https://optiklink.com/login"
+
+AUTH_JS = """
+async ([tok, qs]) => {
+  try {
+    const r = await fetch('/api/v9/oauth2/authorize?' + qs, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'Authorization': tok},
+      body: JSON.stringify({authorize: true, permissions: '0'})
+    });
+    return await r.json();
+  } catch (e) { return {error: String(e)}; }
+}
+"""
 
 RENDER_TS = """
 async (sitekey) => {
@@ -204,37 +220,19 @@ def main():
                     tg("⚠️ OptikLink 续期失败：Discord 登录没过（%s）\n"
                        "需要你手动登录一次 dashboard，或者点一下 Discord 的验证邮件。" % why)
                     return 3
-                oauth_url = page.url
                 tok = globals().get("DISCORD_TOKEN", "")
-                if tok:
-                    ctx.add_init_script(
-                        "try { if (location.hostname.endsWith('discord.com')) "
-                        "localStorage.setItem('token', " + json.dumps(tok) + "); } catch(e) {}")
-                page.goto(oauth_url, wait_until="domcontentloaded")
-                time.sleep(4)
-                log("url1b", page.url)
-
-            for _ in range(2):
-                if "oauth2/authorize" not in page.url:
-                    break
-                log("authorize page, scrolling")
-                for _ in range(10):
-                    page.mouse.move(683, 450)
-                    page.mouse.wheel(0, 400)
-                    time.sleep(0.35)
-                clicked = False
-                for label in ("授权", "Authorize", "I agree", "接受"):
-                    try:
-                        btn = page.get_by_role("button", name=re.compile(label))
-                        if btn.count():
-                            btn.first.click(timeout=8000)
-                            clicked = True
-                            break
-                    except Exception:
-                        continue
-                if not clicked:
-                    log("authorize click failed")
-                time.sleep(6)
+                qs = ("client_id=" + OAUTH_CLIENT +
+                      "&response_type=code&scope=" +
+                      urllib.parse.quote("guilds guilds.join identify email") +
+                      "&redirect_uri=" + urllib.parse.quote(OAUTH_REDIRECT))
+                res = page.evaluate(AUTH_JS, [tok, qs]) or {}
+                log("authorize api:", str(res)[:160])
+                loc = res.get("location") or ""
+                if not loc:
+                    tg("⚠️ OptikLink 续期失败：OAuth 授权接口没返回 code（%s）" % str(res)[:100])
+                    return 4
+                page.goto(loc, wait_until="domcontentloaded")
+                time.sleep(5)
                 log("url2", page.url)
 
             if "/login" in page.url:
