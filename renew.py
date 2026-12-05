@@ -97,12 +97,12 @@ def tg(text):
         data=json.dumps(payload).encode(),
         headers={"Content-Type": "application/json"})
     try:
-        urllib.request.urlopen(req, timeout=20)
+        urllib.request.urlopen(req, timeout=30)
     except Exception as exc:
         log("tg failed:", exc)
 
 
-def nonecap_solve(sitekey, url, rqdata, timeout=180):
+def nonecap_solve(sitekey, url, rqdata, timeout=90):
     if not NONECAP:
         return "", UA
     body = json.dumps({"type": "hcaptcha_enterprise", "sitekey": sitekey,
@@ -112,7 +112,7 @@ def nonecap_solve(sitekey, url, rqdata, timeout=180):
         headers={"Authorization": "Bearer " + NONECAP,
                  "Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout + 30) as r:
+        with urllib.request.urlopen(req, timeout=timeout + 40) as r:
             d = json.loads(r.read() or b"{}")
         log("nonecap:", d.get("status"), "len", len(d.get("token") or ""))
         return d.get("token") or "", d.get("user_agent") or UA
