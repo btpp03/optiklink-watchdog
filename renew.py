@@ -124,6 +124,9 @@ def nonecap_solve(sitekey, url, rqdata, timeout=90):
         return "", UA
 
 
+DISCORD_TOKEN = ""
+
+
 def discord_login(page, ctx):
     """在 discord.com 页面上用 API 完成登录，返回 (ok, reason)。"""
     j = page.evaluate(DC_LOGIN_JS, [EMAIL, PASS, None])
@@ -132,7 +135,7 @@ def discord_login(page, ctx):
         tok = j["body"]["token"]
         ctx.add_cookies([{"name": "token", "value": tok, "domain": ".discord.com",
                           "path": "/", "httpOnly": True, "secure": True}])
-        page.evaluate("t => localStorage.setItem('token', t)", tok)
+        globals()["DISCORD_TOKEN"] = tok
         return True, "password-ok"
     b = j.get("body") or {}
     if b.get("captcha_service") and b.get("captcha_rqdata"):
@@ -149,7 +152,7 @@ def discord_login(page, ctx):
             tok = j2["body"]["token"]
             ctx.add_cookies([{"name": "token", "value": tok, "domain": ".discord.com",
                               "path": "/", "httpOnly": True, "secure": True}])
-            page.evaluate("t => localStorage.setItem('token', t)", tok)
+            globals()["DISCORD_TOKEN"] = tok
             return True, "captcha-ok"
         b2 = j2.get("body") or {}
         code = str(b2.get("code") or "")
@@ -202,6 +205,11 @@ def main():
                        "需要你手动登录一次 dashboard，或者点一下 Discord 的验证邮件。" % why)
                     return 3
                 oauth_url = page.url
+                tok = globals().get("DISCORD_TOKEN", "")
+                if tok:
+                    ctx.add_init_script(
+                        "try { if (location.hostname.endsWith('discord.com')) "
+                        "localStorage.setItem('token', " + json.dumps(tok) + "); } catch(e) {}")
                 page.goto(oauth_url, wait_until="domcontentloaded")
                 time.sleep(4)
                 log("url1b", page.url, "| ls-token:",
