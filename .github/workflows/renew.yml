@@ -20,8 +20,8 @@ jobs:
           python-version: '3.12'
       - name: deps
         run: |
-          pip install playwright
-          playwright install --with-deps chromium
+          pip install seleniumbase
+          google-chrome --version || true
       - name: start local proxy bridge
         env:
           PROXY_HOST: ${{ secrets.PROXY_HOST }}
