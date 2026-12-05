@@ -158,6 +158,18 @@ def discord_login(page, ctx):
     return False, str(b.get("code") or json.dumps(b.get("errors") or {}) or "unknown")[:120]
 
 
+def make_proxy():
+    """Discord 走固定的日本 SOCKS 出口（OptikLink 不走代理，避免被 CF 403）。"""
+    from playwright.sync_api import ProxySettings
+    h = os.environ.get("PROXY_HOST", "")
+    u = os.environ.get("PROXY_USER", "")
+    pw = os.environ.get("PROXY_PASS", "")
+    port = os.environ.get("PROXY_PORT", "")
+    if not (h and u and pw and port):
+        return None
+    return ProxySettings(server=f"socks5://{h}:{port}", username=u, password=pw)
+
+
 def main():
     if not (EMAIL and PASS):
         log("missing DISCORD_EMAIL/DISCORD_PASS")
@@ -172,6 +184,8 @@ def main():
         page = ctx.new_page()
         page.set_default_timeout(45000)
         try:
+            page.route("https://discord.com/**", lambda route: route.continue_(proxy=make_proxy()))
+            page.route("https://cdn.discordapp.com/**", lambda route: route.continue_())
             page.goto("https://optiklink.net/login", wait_until="domcontentloaded")
             time.sleep(3)
             log("url1", page.url)
