@@ -132,6 +132,7 @@ def discord_login(page, ctx):
         tok = j["body"]["token"]
         ctx.add_cookies([{"name": "token", "value": tok, "domain": ".discord.com",
                           "path": "/", "httpOnly": True, "secure": True}])
+        page.evaluate("t => localStorage.setItem('token', t)", tok)
         return True, "password-ok"
     b = j.get("body") or {}
     if b.get("captcha_service") and b.get("captcha_rqdata"):
@@ -148,6 +149,7 @@ def discord_login(page, ctx):
             tok = j2["body"]["token"]
             ctx.add_cookies([{"name": "token", "value": tok, "domain": ".discord.com",
                               "path": "/", "httpOnly": True, "secure": True}])
+            page.evaluate("t => localStorage.setItem('token', t)", tok)
             return True, "captcha-ok"
         b2 = j2.get("body") or {}
         code = str(b2.get("code") or "")
@@ -199,9 +201,11 @@ def main():
                     tg("⚠️ OptikLink 续期失败：Discord 登录没过（%s）\n"
                        "需要你手动登录一次 dashboard，或者点一下 Discord 的验证邮件。" % why)
                     return 3
-                page.goto("https://optiklink.net/login", wait_until="domcontentloaded")
+                oauth_url = page.url
+                page.goto(oauth_url, wait_until="domcontentloaded")
                 time.sleep(4)
-                log("url1b", page.url)
+                log("url1b", page.url, "| ls-token:",
+                    page.evaluate("!!localStorage.getItem('token')"))
 
             for _ in range(2):
                 if "oauth2/authorize" not in page.url:
