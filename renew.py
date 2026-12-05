@@ -149,10 +149,13 @@ def discord_login(page, ctx):
             ctx.add_cookies([{"name": "token", "value": tok, "domain": ".discord.com",
                               "path": "/", "httpOnly": True, "secure": True}])
             return True, "captcha-ok"
-        code = str((j2.get("body") or {}).get("code") or "")
-        if "VERIFICATION_EMAIL" in code or "EMAIL" in code:
+        b2 = j2.get("body") or {}
+        code = str(b2.get("code") or "")
+        errs = json.dumps(b2.get("errors") or {})
+        if "VERIFICATION_EMAIL" in code + errs:
             return False, "email-verify-required"
-    return False, str(b.get("code") or b.get("message") or "unknown")[:80]
+        return False, (code or errs or "unknown")[:120]
+    return False, str(b.get("code") or json.dumps(b.get("errors") or {}) or "unknown")[:120]
 
 
 def main():
