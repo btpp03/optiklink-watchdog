@@ -23,7 +23,6 @@ jobs:
           pip install playwright
           playwright install --with-deps chromium
       - name: start local proxy bridge
-        if: ${{ secrets.PROXY_HOST != '' }}
         env:
           PROXY_HOST: ${{ secrets.PROXY_HOST }}
           PROXY_PORT: ${{ secrets.PROXY_PORT }}
