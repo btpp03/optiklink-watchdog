@@ -212,8 +212,7 @@ def main():
                         "localStorage.setItem('token', " + json.dumps(tok) + "); } catch(e) {}")
                 page.goto(oauth_url, wait_until="domcontentloaded")
                 time.sleep(4)
-                log("url1b", page.url, "| ls-token:",
-                    page.evaluate("!!localStorage.getItem('token')"))
+                log("url1b", page.url)
 
             for _ in range(2):
                 if "oauth2/authorize" not in page.url:
