@@ -159,15 +159,15 @@ def discord_login(page, ctx):
 
 
 def make_proxy():
-    """Discord 走固定的日本 SOCKS 出口（OptikLink 不走代理，避免被 CF 403）。"""
-    from playwright.sync_api import ProxySettings
+    """全浏览器走日本 SOCKS 出口，但 OptikLink 域名直连（代理会被 CF 403）。"""
     h = os.environ.get("PROXY_HOST", "")
     u = os.environ.get("PROXY_USER", "")
     pw = os.environ.get("PROXY_PASS", "")
     port = os.environ.get("PROXY_PORT", "")
     if not (h and u and pw and port):
         return None
-    return ProxySettings(server=f"socks5://{h}:{port}", username=u, password=pw)
+    return {"server": f"socks5://{h}:{port}", "username": u, "password": pw,
+            "bypass": "optiklink.net,.optiklink.net,optiklink.com,.optiklink.com"}
 
 
 def main():
@@ -178,14 +178,16 @@ def main():
         kw = dict(headless=HEADLESS, args=["--no-sandbox", "--disable-dev-shm-usage"])
         if EXE:
             kw["executable_path"] = EXE
+        proxy = make_proxy()
+        if proxy:
+            kw["proxy"] = proxy
+            log("using socks proxy", proxy["server"])
         br = p.chromium.launch(**kw)
         ctx = br.new_context(locale="en-US", timezone_id="Asia/Shanghai", user_agent=UA,
                              viewport={"width": 1366, "height": 900})
         page = ctx.new_page()
         page.set_default_timeout(45000)
         try:
-            page.route("https://discord.com/**", lambda route: route.continue_(proxy=make_proxy()))
-            page.route("https://cdn.discordapp.com/**", lambda route: route.continue_())
             page.goto("https://optiklink.net/login", wait_until="domcontentloaded")
             time.sleep(3)
             log("url1", page.url)
