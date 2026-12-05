@@ -1,0 +1,32 @@
+name: optiklink renew
+
+on:
+  schedule:
+    - cron: '17 2 */5 * *'
+  workflow_dispatch:
+
+concurrency:
+  group: optiklink-renew
+  cancel-in-progress: false
+
+jobs:
+  renew:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: deps
+        run: |
+          pip install playwright
+          playwright install --with-deps chromium
+      - name: renew dashboard login
+        env:
+          DISCORD_EMAIL: ${{ secrets.DISCORD_EMAIL }}
+          DISCORD_PASS: ${{ secrets.DISCORD_PASS }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          TG_THREAD_ID: ${{ secrets.TG_THREAD_ID }}
+        run: xvfb-run -a python renew.py
