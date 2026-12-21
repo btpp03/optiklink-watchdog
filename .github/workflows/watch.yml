@@ -13,6 +13,8 @@ jobs:
   watch:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - name: check instance
@@ -22,4 +24,5 @@ jobs:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
           TG_THREAD_ID: ${{ secrets.TG_THREAD_ID }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 watch.py

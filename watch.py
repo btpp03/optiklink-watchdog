@@ -58,6 +58,79 @@ def port_open(addr=ADDR, timeout=8):
         return False
 
 
+STATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "state", "notify.json")
+GH_REPO = os.environ.get("GITHUB_REPOSITORY", "")
+GH_TOKEN = os.environ.get("GH_TOKEN", "")
+
+
+def _gh_kwargs():
+    return {"repo": GH_REPO, "token": GH_TOKEN, "path": "state/notify.json"} if (GH_REPO and GH_TOKEN) else None
+
+
+def _state_read():
+    """读上次通知日期；优先仓库 contents（跨 runner 持久），其次本地文件。"""
+    kw = _gh_kwargs()
+    if kw:
+        try:
+            st, body = gh("GET", f"/repos/{GH_REPO}/contents/{kw['path']}")
+            if st == 200 and isinstance(body, dict):
+                import base64
+                raw = base64.b64decode(body.get("content", "")).decode("utf-8", "replace")
+                return json.loads(raw)
+        except Exception as exc:
+            print("state read err", str(exc)[:80])
+    try:
+        return json.load(open(STATE))
+    except Exception:
+        return {}
+
+
+def _state_write(d):
+    os.makedirs(os.path.dirname(STATE), exist_ok=True)
+    json.dump(d, open(STATE, "w"))
+    kw = _gh_kwargs()
+    if not kw:
+        return
+    try:
+        import base64
+        st, cur = gh("GET", f"/repos/{GH_REPO}/contents/{kw['path']}")
+        sha = cur.get("sha") if st == 200 and isinstance(cur, dict) else None
+        payload = {"message": "state: daily notify", "content": base64.b64encode(
+            json.dumps(d).encode()).decode(), "branch": "master"}
+        if sha:
+            payload["sha"] = sha
+        gh("PUT", f"/repos/{GH_REPO}/contents/{kw['path']}", payload)
+    except Exception as exc:
+        print("state write err", str(exc)[:80])
+
+
+def gh(method, path, payload=None):
+    url = "https://api.github.com" + path if path.startswith("/") else path
+    data = json.dumps(payload).encode() if payload is not None else None
+    req = urllib.request.Request(url, data=data, method=method, headers={
+        "Authorization": "Bearer " + GH_TOKEN, "Accept": "application/vnd.github+json",
+        "Content-Type": "application/json", "User-Agent": UA})
+    try:
+        with urllib.request.urlopen(req, timeout=25) as r:
+            raw = r.read().decode("utf-8", "replace")
+            return r.status, (json.loads(raw) if raw.strip() else {})
+    except urllib.error.HTTPError as e:
+        return e.code, {"error": e.read().decode("utf-8", "replace")[:200]}
+
+
+def _today():
+    import datetime
+    return (datetime.datetime.utcnow() + datetime.timedelta(hours=8)).date().isoformat()
+
+
+def daily_notify_due():
+    return _state_read().get("last") != _today()
+
+
+def mark_notified():
+    _state_write({"last": _today()})
+
+
 def tg(text):
     if not (TG_TOKEN and TG_CHAT):
         print("telegram skipped (no creds)")
@@ -107,7 +180,11 @@ def main():
         st2, _, _ = state()
         print(i * 12, "->", st2)
         if st2 == "running":
-            tg(f"🔧 OptikLink 实例之前掉线，看门狗已自动拉起\nPaper 1.21.1 → {ADDR}")
+            if daily_notify_due():
+                tg(f"🔧 OptikLink 实例之前掉线，看门狗已自动拉起\nPaper 1.21.1 → {ADDR}")
+                mark_notified()
+            else:
+                print("started ok; already notified today, staying quiet")
             return
     tg("⚠️ OptikLink 实例掉线，已发 start 但 3 分钟内仍没 running，需要人工看一下")
 
