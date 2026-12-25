@@ -22,6 +22,17 @@ jobs:
         run: |
           pip install seleniumbase
           google-chrome --version || true
+      - name: start residential proxy (turnstile needs residential egress)
+        env:
+          SINGBOX_B64: ${{ secrets.SINGBOX_B64 }}
+        run: |
+          echo "$SINGBOX_B64" | base64 -d > /tmp/sb.json
+          curl -sL -o /tmp/sb.tgz https://github.com/SagerNet/sing-box/releases/download/v1.10.7/sing-box-1.10.7-linux-amd64.tar.gz
+          tar -xzf /tmp/sb.tgz -C /tmp
+          install -m755 /tmp/sing-box-1.10.7-linux-amd64/sing-box /usr/local/bin/sing-box
+          nohup sing-box run -c /tmp/sb.json > /tmp/sb.log 2>&1 &
+          sleep 3
+          curl -s --max-time 20 --proxy socks5h://127.0.0.1:10801 https://api.ipify.org; echo
       - name: start local proxy bridge
         env:
           PROXY_HOST: ${{ secrets.PROXY_HOST }}
@@ -44,4 +55,5 @@ jobs:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
           TG_THREAD_ID: ${{ secrets.TG_THREAD_ID }}
+          OPL_BROWSER_PROXY: socks5://127.0.0.1:10801
         run: xvfb-run -a python renew.py

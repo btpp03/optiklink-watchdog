@@ -159,6 +159,9 @@ def optiklink_login(code_url):
     ts = load_ts_helpers()
     from seleniumbase import Driver
     kw = dict(uc=True, headless=False, browser="chrome", no_sandbox=True, disable_gpu=True)
+    bpx = os.environ.get("OPL_BROWSER_PROXY", "")   # e.g. socks5://127.0.0.1:10801
+    if bpx:
+        kw["proxy"] = bpx
     chrome = os.environ.get("CHROME_BIN") or getattr(ts, "CHROME", "")
     if chrome and os.path.exists(chrome):
         kw["binary_location"] = chrome
@@ -174,6 +177,21 @@ def optiklink_login(code_url):
         log("optiklink page", d.current_url[:80])
         tok = ""
         for attempt in range(1, 4):
+            try:
+                el = d.find_element(".cf-turnstile")
+                d.execute_script("arguments[0].scrollIntoView({block:'center'});", el)
+                time.sleep(1)
+                el.click()
+                log("clicked cf-turnstile")
+            except Exception as exc:
+                log("widget click:", str(exc)[:60])
+            for _ in range(20):
+                time.sleep(1)
+                tok = d.execute_script(ts.TOKEN_JS) or ""
+                if tok:
+                    break
+            if tok:
+                break
             log("render", d.execute_async_script(ts.RENDER_JS, SITEKEY))
             time.sleep(4)
             tok = d.execute_script(ts.TOKEN_JS) or ""
