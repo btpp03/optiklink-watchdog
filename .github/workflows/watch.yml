@@ -21,6 +21,7 @@ jobs:
         env:
           OPL_API_KEY: ${{ secrets.OPL_API_KEY }}
           OPL_SERVER: ${{ secrets.OPL_SERVER }}
+          OPL_ADDR: ${{ secrets.OPL_ADDR }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
           TG_THREAD_ID: ${{ secrets.TG_THREAD_ID }}
